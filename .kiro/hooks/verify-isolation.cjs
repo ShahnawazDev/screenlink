@@ -3,7 +3,7 @@
 // shared code only through @screenlink/core, and the whole workspace must typecheck.
 // All good: exit 0 with nothing on stdout. Problems: exit 1 with them on stderr, which keeps the agent working.
 'use strict'
-const { execSync } = require('node:child_process')
+const { execFileSync } = require('node:child_process')
 const { existsSync, readdirSync, readFileSync } = require('node:fs')
 const path = require('node:path')
 
@@ -46,12 +46,32 @@ for (const app of apps) {
   }
 }
 
-try {
-  execSync('npm run typecheck --silent', { cwd: root, stdio: 'pipe', encoding: 'utf8' })
-} catch (error) {
-  const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split(/\r?\n/).slice(-40).join('\n')
-  problems.push(`npm run typecheck failed:\n${output}`)
+/**
+ * Run `tsc -b` (what `npm run typecheck` runs) from the workspace's own TypeScript, with the Node that runs
+ * this hook. Kiro starts hooks with the PATH Windows gives desktop apps, which may lack npm (fnm, nvm and
+ * volta add it per shell), so nothing here relies on PATH. Returns a problem, or null when the check passes.
+ */
+function typecheck() {
+  let tsc
+  try {
+    const pkgPath = require.resolve('typescript/package.json', { paths: [root] })
+    const bin = JSON.parse(readFileSync(pkgPath, 'utf8')).bin
+    tsc = path.join(path.dirname(pkgPath), typeof bin === 'string' ? bin : bin.tsc)
+  } catch {
+    return 'TypeScript is not installed in this workspace. Run npm install.'
+  }
+  try {
+    execFileSync(process.execPath, [tsc, '-b'], { cwd: root, stdio: 'pipe', encoding: 'utf8', timeout: 150_000 })
+    return null
+  } catch (error) {
+    const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split(/\r?\n/).slice(-40).join('\n')
+    // A status means tsc ran and found errors; no status means it could not run at all.
+    return error.status ? `typecheck (tsc -b) failed:\n${output}` : `could not run tsc -b: ${error.message}\n${output}`.trim()
+  }
 }
+
+const typeProblem = typecheck()
+if (typeProblem) problems.push(typeProblem)
 
 if (problems.length > 0) {
   process.stderr.write(`verify-skeleton-isolation found ${problems.length} problem(s):\n- ${problems.join('\n- ')}\n`)
