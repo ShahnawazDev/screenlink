@@ -28,7 +28,7 @@ All schemas live in `packages/screenlink-core/src/schema/` and are written with 
 
 **User story:** As a Host, I want to send a typed manifest, so that a Phone morphs into the right controller instantly.
 
-1. THE ControllerManifest SHALL be a discriminated union on `mode` with exactly four variants: `joystick`, `poll`, `laser-pad`, `choice-cards`.
+1. THE ControllerManifest SHALL be a discriminated union on `mode` with exactly four variants: `joystick`, `poll`, `laser-pad`, `choice-cards`. (Spec `02-room-transport-fsm`, Requirement 1, later adds `lobby`, `follow` and `qa`.)
 2. EVERY manifest SHALL carry `manifestId` (non-empty string, max 64 chars) and `revision` (non-negative integer) so receivers can discard stale manifests.
 3. THE `joystick` variant SHALL contain: a stick config (`deadzone` in [0, 1)), 1–4 action buttons (each with `id`, `label` 1–24 chars, optional `kind: "action" | "boost"`), and `tilt: { enabled: boolean }` that is optional.
 4. THE `poll` variant SHALL contain: `pollId`, `question` (1–200 chars), 2–6 options each with a unique `id` and `label` (1–60 chars), and `locked: boolean`.

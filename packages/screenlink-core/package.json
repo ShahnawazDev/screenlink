@@ -11,6 +11,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./react": {
+      "types": "./src/react/index.ts",
+      "default": "./src/react/index.ts"
     }
   },
   "files": [
@@ -22,6 +26,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
   }
 }
