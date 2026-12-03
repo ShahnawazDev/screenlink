@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "screenlink",
+  "version": "1.0.0",
+  "description": "Build ScreenLink apps: phones become live controllers for a shared screen, paired by QR code over WebRTC or as an offline virtual phone. Scaffolds a new app and explains the controller manifest protocol.",
+  "author": {
+    "name": "ShahnawazDev",
+    "url": "https://github.com/ShahnawazDev"
+  },
+  "keywords": [
+    "screenlink",
+    "phone controller",
+    "webrtc app",
+    "virtual phone",
+    "controller manifest",
+    "second screen",
+    "party game controller",
+    "audience polling"
+  ],
+  "homepage": "https://github.com/ShahnawazDev/screenlink",
+  "repository": "https://github.com/ShahnawazDev/screenlink",
+  "license": "MIT"
+}
