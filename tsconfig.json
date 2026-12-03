@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/screenlink-core" },
+    { "path": "./apps/couch-arena" },
+    { "path": "./apps/stage-pulse" },
+    { "path": "./portal" }
+  ]
+}

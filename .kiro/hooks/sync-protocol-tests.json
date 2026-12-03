@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "name": "sync-protocol-tests",
+  "description": "Auto-updates fast-check arbitraries and runs core tests when protocol schemas change",
+  "on": "PostFileSave",
+  "pattern": "packages/screenlink-core/src/schema/**",
+  "type": "agent",
+  "config": {
+    "agent": "kirocrew-worker",
+    "prompt": "When a schema file in packages/screenlink-core/src/schema/ changes, automatically:\n1. Check if corresponding fast-check arbitraries exist in the test files\n2. Generate or update arbitraries to match the new schema definitions\n3. Run the core test suite using npm run test\n\nReport the changes made and test results back."
+  }
+}

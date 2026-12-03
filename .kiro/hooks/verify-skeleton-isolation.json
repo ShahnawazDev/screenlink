@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "name": "verify-skeleton-isolation",
+  "description": "Verifies apps/couch-arena and apps/stage-pulse have zero cross-imports and TypeScript checks cleanly",
+  "on": "Stop",
+  "type": "command",
+  "config": {
+    "command": "node",
+    "args": [
+      "${kiroDir}/hooks/verify-isolation.js"
+    ]
+  }
+}
