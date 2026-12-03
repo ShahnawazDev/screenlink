@@ -50,7 +50,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, match: Match, rs: Rende
     drawCar(ctx, car.x, car.y, car.angle, info.color, world.time < car.immuneUntil && !rs.reducedMotion && Math.floor(now / 90) % 2 === 0)
     ctx.restore()
     const ghostLeft = info.ghostUntil === null ? null : Math.max(0, Math.ceil((info.ghostUntil - Date.now()) / 1000))
-    drawLabel(ctx, car.x, car.y - R - 16, ghostLeft === null ? info.name : `👻 ${info.name} · ${ghostLeft}s`, isIt)
+    drawLabel(ctx, car.x, car.y, ghostLeft === null ? info.name : `👻 ${info.name} · ${ghostLeft}s`, isIt)
   }
 }
 
@@ -169,14 +169,19 @@ function drawCar(ctx: CanvasRenderingContext2D, x: number, y: number, angle: num
   ctx.restore()
 }
 
-function drawLabel(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, isIt: boolean): void {
+/** Name tag above a car, kept inside the arena: shifted in from the side walls, flipped below near the top wall. */
+function drawLabel(ctx: CanvasRenderingContext2D, carX: number, carY: number, text: string, isIt: boolean): void {
   ctx.save()
   ctx.font = '700 20px ui-sans-serif, system-ui, sans-serif'
+  const label = isIt ? `IT · ${text}` : text
+  const half = ctx.measureText(label).width / 2
+  const x = Math.min(W - half - 8, Math.max(half + 8, carX))
+  const above = carY - R - 16
+  const y = above < 30 ? carY + R + 38 : above
   ctx.textAlign = 'center'
   ctx.textBaseline = 'bottom'
   ctx.lineWidth = 5
   ctx.strokeStyle = 'rgba(9,9,11,0.9)'
-  const label = isIt ? `IT · ${text}` : text
   ctx.strokeText(label, x, y)
   ctx.fillStyle = isIt ? '#fca5a5' : '#fafafa'
   ctx.fillText(label, x, y)

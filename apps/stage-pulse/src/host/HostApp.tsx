@@ -198,10 +198,10 @@ export function HostApp() {
         <section aria-label="Show controls" className="flex flex-col gap-2">
           <div className="flex gap-2">
             <button type="button" onClick={show.prev} disabled={hud.slideIndex === 0} className={`${ui.secondary} ${ui.focus} flex-1`}>
-              ◀ Prev
+              ← Prev
             </button>
             <button type="button" onClick={show.next} disabled={last} className={`${ui.secondary} ${ui.focus} flex-1`}>
-              Next ▶
+              Next →
             </button>
           </div>
           <button type="button" onClick={show.togglePoll} className={`${primary === 'poll' ? ui.primary : ui.secondary} ${ui.focus}`}>
@@ -308,7 +308,7 @@ function PollResults({ poll, phantom }: { poll: PollView; phantom: number }) {
   return (
     <section
       aria-label="Poll results"
-      className="absolute inset-[3cqw] flex flex-col gap-[1.4cqw] rounded-[1.5cqw] border border-fuchsia-300/40 bg-zinc-950/95 p-[3cqw]"
+      className="absolute inset-[3cqw] flex flex-col gap-[1.4cqw] rounded-[1.5cqw] border border-fuchsia-300/40 bg-zinc-950 p-[3cqw]"
     >
       <p className="text-[1.4cqw] font-semibold uppercase tracking-widest text-fuchsia-200">
         {poll.open ? 'Live poll · vote on your phone' : 'Final results'}
@@ -344,7 +344,7 @@ function QaBoard({ questions }: { questions: ShowHud['questions'] }) {
   return (
     <section
       aria-label="Audience questions"
-      className="absolute inset-[3cqw] flex flex-col gap-[1.2cqw] overflow-hidden rounded-[1.5cqw] border border-sky-300/40 bg-zinc-950/95 p-[3cqw]"
+      className="absolute inset-[3cqw] flex flex-col gap-[1.2cqw] overflow-hidden rounded-[1.5cqw] border border-sky-300/40 bg-zinc-950 p-[3cqw]"
     >
       <p className="text-[1.4cqw] font-semibold uppercase tracking-widest text-sky-200">Live Q&A · ask and upvote on your phone</p>
       {questions.length === 0 ? (

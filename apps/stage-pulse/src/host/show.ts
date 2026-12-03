@@ -148,7 +148,11 @@ export class Show {
 
   toggleQa = (): void => {
     this.qaOpen = !this.qaOpen
-    if (this.qaOpen) this.qaCount += 1
+    if (this.qaOpen) {
+      this.qaCount += 1
+      // The presenter asked for Q&A: old poll results make way for the question board.
+      if (this.poll && !this.poll.open) this.poll = null
+    }
     this.changed()
     if (this.qaOpen) this.sim?.qaOpened()
   }

@@ -99,7 +99,7 @@ export function LaserPadControl({ manifest, send, buzz }: ControlProps<LaserPadM
             disabled={manifest.slideIndex === 0}
             onClick={() => nav('prev')}
           >
-            ◀ Prev
+            ← Prev
           </button>
           <button
             type="button"
@@ -107,7 +107,7 @@ export function LaserPadControl({ manifest, send, buzz }: ControlProps<LaserPadM
             disabled={manifest.slideIndex >= manifest.slideCount - 1}
             onClick={() => nav('next')}
           >
-            Next ▶
+            Next →
           </button>
         </div>
       )}

@@ -51,9 +51,12 @@ const MAX_BACKOFF_MS = 5_000
 
 function defaultVibrate(pattern: number[]): void {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern)
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+    // Browsers refuse (and log) vibration until the page has had a tap.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return
+    navigator.vibrate(pattern)
   } catch {
-    // vibration is a nicety; some browsers throw without a user gesture
+    // vibration is a nicety
   }
 }
 
