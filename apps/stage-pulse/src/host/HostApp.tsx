@@ -153,9 +153,11 @@ export function HostApp() {
     return <div className="grid h-dvh place-items-center bg-zinc-950 text-zinc-300">Summoning the stage…</div>
   }
 
-  // One unmistakable primary action: first a presenter phone, then the poll waiting on this slide.
-  const primary = hud.presenters === 0 ? 'presenter' : hud.slide.poll && !hud.poll?.open ? 'poll' : null
+  // One unmistakable primary action: a presenter phone first; then the poll while one waits on this slide
+  // or is running; otherwise the next slide, and Q&A at the end.
   const last = hud.slideIndex >= hud.slideCount - 1
+  const primary =
+    hud.presenters === 0 ? 'presenter' : hud.poll?.open || (hud.slide.poll && !hud.poll) ? 'poll' : last ? 'qa' : 'next'
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-zinc-950 text-zinc-50">
@@ -200,14 +202,19 @@ export function HostApp() {
             <button type="button" onClick={show.prev} disabled={hud.slideIndex === 0} className={`${ui.secondary} ${ui.focus} flex-1`}>
               ← Prev
             </button>
-            <button type="button" onClick={show.next} disabled={last} className={`${ui.secondary} ${ui.focus} flex-1`}>
+            <button
+              type="button"
+              onClick={show.next}
+              disabled={last}
+              className={`${primary === 'next' ? ui.primary : ui.secondary} ${ui.focus} flex-1`}
+            >
               Next →
             </button>
           </div>
           <button type="button" onClick={show.togglePoll} className={`${primary === 'poll' ? ui.primary : ui.secondary} ${ui.focus}`}>
             {hud.poll?.open ? 'Close Poll' : 'Launch Poll'} <Kbd>P</Kbd>
           </button>
-          <button type="button" onClick={show.toggleQa} className={`${ui.secondary} ${ui.focus}`}>
+          <button type="button" onClick={show.toggleQa} className={`${primary === 'qa' ? ui.primary : ui.secondary} ${ui.focus}`}>
             {hud.qaOpen ? 'Close Q&A' : 'Open Q&A'} <Kbd>Q</Kbd>
           </button>
           {hud.poll && !hud.poll.open && (
@@ -251,7 +258,7 @@ function SimSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       className={`${ui.focus} flex min-h-12 items-center justify-between gap-3 rounded-xl border border-zinc-600 bg-zinc-800 px-4 text-left font-semibold`}
     >
       <span>Simulate {SIM_VOTERS} Audience Voters</span>
-      <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${on ? 'bg-lime-300' : 'bg-zinc-600'}`}>
+      <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${on ? 'bg-lime-300' : 'bg-zinc-500'}`}>
         <span className={`absolute top-0.5 size-5 rounded-full bg-zinc-950 transition-[left] motion-reduce:transition-none ${on ? 'left-5.5' : 'left-0.5'}`} />
       </span>
     </button>

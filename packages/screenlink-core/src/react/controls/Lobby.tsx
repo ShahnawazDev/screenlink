@@ -7,7 +7,7 @@ export function LobbyControl({ manifest, send, buzz }: ControlProps<LobbyManifes
   return (
     <div className="flex flex-1 flex-col gap-5">
       <h2 className="text-2xl font-bold">{manifest.title}</h2>
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="mt-auto flex flex-col gap-3">
         <legend className="mb-2 text-sm font-semibold text-zinc-300">Pick your color</legend>
         <div className="grid grid-cols-4 gap-3">
           {manifest.colors.map((c) => {
@@ -39,7 +39,7 @@ export function LobbyControl({ manifest, send, buzz }: ControlProps<LobbyManifes
           })}
         </div>
       </fieldset>
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
         <button
           type="button"
           disabled={selected === null}
@@ -51,7 +51,7 @@ export function LobbyControl({ manifest, send, buzz }: ControlProps<LobbyManifes
             send({ type: 'LOBBY_UPDATE', colorId: selected, ready: !manifest.ready })
           }}
         >
-          {manifest.ready ? 'Ready ✓ (tap to wait)' : "I'm ready"}
+          {manifest.ready ? 'Ready ✓ · tap to back out' : "I'm ready"}
         </button>
         <p className="text-center text-sm text-zinc-300">
           {selected === null ? 'Pick a color first.' : manifest.ready ? 'Waiting for the other racers…' : 'Tap ready when you are.'}

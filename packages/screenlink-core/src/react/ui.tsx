@@ -89,7 +89,7 @@ export function Toasts({ notices, onDismiss }: { notices: readonly PhoneNotice[]
           key={latest.id}
           type="button"
           onClick={() => onDismiss?.(latest.id)}
-          className={`pointer-events-auto flex min-h-11 w-full items-center border-b px-4 py-2.5 text-left text-sm font-semibold shadow-lg ${TONE[latest.tone]} ${ui.focus}`}
+          className={`pointer-events-auto flex min-h-12 w-full items-center border-b px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 text-left text-sm font-semibold shadow-lg ${TONE[latest.tone]} ${ui.focus}`}
         >
           {latest.text}
         </button>

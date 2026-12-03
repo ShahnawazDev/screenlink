@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { LaserPadManifest } from '../../schema'
 import { ui } from '../ui'
 import { type ControlProps, type Vec, clamp, sameVec, useFrameSender } from './shared'
 
 const round = (n: number) => Math.round(n * 1000) / 1000
+
+const NUDGE: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
 
 /** Presenter remote: the pad steers a laser dot on the big screen; buttons change slides and launch polls. */
 export function LaserPadControl({ manifest, send, buzz }: ControlProps<LaserPadManifest>) {
@@ -28,13 +35,32 @@ export function LaserPadControl({ manifest, send, buzz }: ControlProps<LaserPadM
     laser.queue(p)
     return p
   }
+  /** Hide the big-screen dot. The next touch is sent even at the same spot. */
+  const lower = (p: Vec) => {
+    laser.now(p)
+    send({ type: 'LASER_MOVE', x: p.x, y: p.y, active: false })
+    laser.reset()
+    setDot(null)
+  }
   const lift = (e: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return
     pointer.current = null
-    const p = read(e) ?? dot ?? { x: 0.5, y: 0.5 }
-    laser.now(p)
-    send({ type: 'LASER_MOVE', x: p.x, y: p.y, active: false })
-    setDot(null)
+    lower(read(e) ?? dot ?? { x: 0.5, y: 0.5 })
+  }
+  // Keyboard pointing: arrows move the dot (Shift for big steps), Escape or leaving the pad hides it.
+  const onPadKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const dir = NUDGE[e.key]
+    if (dir) {
+      e.preventDefault()
+      const step = e.shiftKey ? 0.15 : 0.04
+      const from = dot ?? { x: 0.5, y: 0.5 }
+      const p = { x: clamp(round(from.x + dir[0] * step), 0, 1), y: clamp(round(from.y + dir[1] * step), 0, 1) }
+      setDot(p)
+      laser.now(p)
+    } else if (e.key === 'Escape' && dot) {
+      e.preventDefault()
+      lower(dot)
+    }
   }
   const nav = (direction: 'prev' | 'next') => {
     buzz(pulse > 0 ? pulse : 12)
@@ -49,8 +75,13 @@ export function LaserPadControl({ manifest, send, buzz }: ControlProps<LaserPadM
       <div
         ref={pad}
         role="application"
-        aria-label="Laser pad. Drag to point at the big screen."
-        className="relative min-h-[40dvh] flex-1 touch-none select-none overflow-hidden rounded-3xl border border-rose-400/50 bg-zinc-900"
+        tabIndex={0}
+        aria-label="Laser pad. Drag, or use the arrow keys, to point at the big screen. Escape hides the dot."
+        className={`${ui.focus} relative min-h-[40dvh] flex-1 touch-none select-none overflow-hidden rounded-3xl border-2 border-rose-400 bg-zinc-900`}
+        onKeyDown={onPadKey}
+        onBlur={() => {
+          if (dot && pointer.current === null) lower(dot)
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           pointer.current = e.pointerId

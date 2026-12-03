@@ -4,13 +4,15 @@ import { PhoneSession } from '../phone/session'
 import { RoomHost } from '../room/host'
 import type { RoomConfigInput } from '../room/types'
 import { createBroadcastHostTransport, createBroadcastPhoneTransport } from '../transport/broadcast'
-import type { PhoneLinkParams } from '../transport/links'
+import { type PhoneLinkParams, randomToken } from '../transport/links'
 import type { HostTransport } from '../transport/types'
 import { type PeerServerOptions, createPeerHostTransport, createPeerPhoneTransport } from '../transport/webrtc'
 import type { DynamicControllerProps } from './DynamicController'
 
 const noopSubscribe = () => () => {}
 const nullSnapshot = () => null
+/** A fresh page load is a fresh session: it rejoins with the same identity and takes the seat back. */
+const reloadPage = () => window.location.reload()
 
 export interface UsePhoneSessionOptions {
   /** App slug; must match the host's. */
@@ -23,6 +25,9 @@ export interface UsePhoneSessionOptions {
 /** Connects this phone to a room and returns props for `<DynamicController />`. */
 export function usePhoneSession({ app, link, identity, peerServer }: UsePhoneSessionOptions) {
   const [me] = useState(() => identity ?? loadPhoneIdentity())
+  // This tab's own BroadcastChannel address. A duplicated tab copies the identity but not this, so the host
+  // sees a second connection and moves the seat to it, exactly as it does for a second WebRTC phone.
+  const [tab] = useState(() => randomToken(3))
   const [session, setSession] = useState<PhoneSession | null>(null)
   const serverKey = JSON.stringify(peerServer ?? {})
   const { room, transport, role, key } = link
@@ -36,7 +41,7 @@ export function usePhoneSession({ app, link, identity, peerServer }: UsePhoneSes
       ...(key ? { key } : {}),
       connect: () =>
         transport === 'bc'
-          ? createBroadcastPhoneTransport({ room, phoneId: me.playerId })
+          ? createBroadcastPhoneTransport({ room, phoneId: `${me.playerId}-${tab}` })
           : createPeerPhoneTransport({ app, room, server }),
     })
     s.start()
@@ -45,7 +50,7 @@ export function usePhoneSession({ app, link, identity, peerServer }: UsePhoneSes
       s.close()
       setSession(null)
     }
-  }, [app, room, transport, role, key, me, serverKey])
+  }, [app, room, transport, role, key, me, tab, serverKey])
 
   const snapshot = useSyncExternalStore(session?.subscribe ?? noopSubscribe, session?.getSnapshot ?? nullSnapshot, nullSnapshot)
 
@@ -56,11 +61,12 @@ export function usePhoneSession({ app, link, identity, peerServer }: UsePhoneSes
       notices: snapshot?.notices ?? [],
       displayName: me.displayName,
       error: snapshot?.error ?? null,
-      ...(session
-        ? { onInput: session.sendInput, onDismissNotice: session.dismissNotice, onSimulateDrop: () => session.simulateDrop(4_000) }
-        : {}),
+      onRejoin: reloadPage,
+      ...(session ? { onInput: session.sendInput, onDismissNotice: session.dismissNotice } : {}),
+      // The drop test is for virtual phones; an audience member on a real phone has no use for it.
+      ...(session && transport === 'bc' ? { onSimulateDrop: () => session.simulateDrop(4_000) } : {}),
     }),
-    [snapshot, session, me],
+    [snapshot, session, me, transport],
   )
   return { props, session, identity: me }
 }

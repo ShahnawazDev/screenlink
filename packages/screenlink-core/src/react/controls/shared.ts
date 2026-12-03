@@ -76,6 +76,10 @@ export function useFrameSender<T>(send: (value: T) => void, same: (a: T, b: T) =
     [emit],
   )
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  /** Forget the last value, so the next one is sent even if it repeats it (a fresh touch at the same spot). */
+  const reset = useCallback(() => {
+    last.current = null
+  }, [])
   // Stable identity, so callers can list it as an effect dependency.
-  return useMemo(() => ({ queue, now }), [queue, now])
+  return useMemo(() => ({ queue, now, reset }), [queue, now, reset])
 }

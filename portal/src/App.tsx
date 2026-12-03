@@ -104,14 +104,16 @@ export function App() {
 }
 
 function Quickstart() {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copyCode = async () => {
     try {
+      // navigator.clipboard only exists on secure origins (https or localhost), not on a plain-http LAN address.
+      if (!navigator.clipboard) throw new Error('no clipboard')
       await navigator.clipboard.writeText(QUICKSTART)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2_000)
+      setCopy('copied')
+      setTimeout(() => setCopy('idle'), 2_000)
     } catch {
-      setCopied(false)
+      setCopy('failed')
     }
   }
   return (
@@ -128,12 +130,15 @@ function Quickstart() {
         </div>
         <button
           type="button"
-          onClick={copy}
-          className="min-h-11 rounded-xl border border-zinc-600 bg-zinc-800 px-4 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
+          onClick={copyCode}
+          className="min-h-12 rounded-xl border border-zinc-500 bg-zinc-800 px-4 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
         >
-          <span aria-live="polite">{copied ? 'Copied ✓' : 'Copy code'}</span>
+          {copy === 'copied' ? 'Copied ✓' : 'Copy code'}
         </button>
       </div>
+      <p role="status" className={copy === 'failed' ? 'text-sm text-amber-200' : 'sr-only'}>
+        {copy === 'failed' ? 'Clipboard ghosted us. Select the code below and copy it by hand.' : copy === 'copied' ? 'Code copied.' : ''}
+      </p>
       <pre className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-[13px] leading-relaxed text-zinc-100">
         <code>{QUICKSTART}</code>
       </pre>

@@ -136,7 +136,11 @@ function Lobby(props: { hud: Hud; room: string; joinUrl: string; onVirtualPhone:
               Add AI Racers
             </button>
           </div>
-          <p className="text-center text-sm text-zinc-200" aria-live="polite">
+          {/* Once neither button is the next step, the start status is what the room should watch. */}
+          <p
+            className={`text-center ${phoneFirst || botsNext ? 'text-sm text-zinc-200' : 'text-lg font-bold text-lime-300'}`}
+            aria-live="polite"
+          >
             {hud.startHint}
           </p>
         </PairingCard>

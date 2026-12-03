@@ -7,6 +7,19 @@ type OrientationPermission = { requestPermission?: () => Promise<'granted' | 'de
 
 const canTilt = () => typeof window !== 'undefined' && 'DeviceOrientationEvent' in window
 
+/** Keyboard steering: hold arrows or WASD; two keys together steer diagonally. */
+const STICK_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [0, -1],
+  w: [0, -1],
+  ArrowDown: [0, 1],
+  s: [0, 1],
+  ArrowLeft: [-1, 0],
+  a: [-1, 0],
+  ArrowRight: [1, 0],
+  d: [1, 0],
+}
+const stickKey = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key)
+
 export function JoystickControl({ manifest, send, buzz }: ControlProps<JoystickManifest>) {
   const pad = useRef<HTMLDivElement>(null)
   const pointer = useRef<number | null>(null)
@@ -28,6 +41,39 @@ export function JoystickControl({ manifest, send, buzz }: ControlProps<JoystickM
     pointer.current = null
     setKnob({ x: 0, y: 0 })
     stick.now({ x: 0, y: 0 })
+  }
+
+  const keys = useRef(new Set<string>())
+  const steerFromKeys = () => {
+    let x = 0
+    let y = 0
+    for (const k of keys.current) {
+      const dir = STICK_KEYS[k]
+      if (dir) {
+        x += dir[0]
+        y += dir[1]
+      }
+    }
+    const v = unitVec(x, y)
+    setKnob(v)
+    stick.now(applyDeadzone(v, deadzone))
+  }
+  const onStickKey = (down: boolean) => (e: KeyboardEvent<HTMLDivElement>) => {
+    const k = stickKey(e)
+    if (!Object.hasOwn(STICK_KEYS, k)) return
+    e.preventDefault()
+    if (down) {
+      if (e.repeat) return
+      keys.current.add(k)
+    } else {
+      keys.current.delete(k)
+    }
+    steerFromKeys()
+  }
+  const onStickBlur = () => {
+    if (keys.current.size === 0) return
+    keys.current.clear()
+    steerFromKeys()
   }
 
   // Tilt steering: the phone's lean becomes the stick. The forward lean is measured from where you started.
@@ -84,8 +130,12 @@ export function JoystickControl({ manifest, send, buzz }: ControlProps<JoystickM
       <div
         ref={pad}
         role="application"
-        aria-label="Analog stick. Drag to steer."
-        className="relative aspect-square w-full max-w-[min(80vw,22rem)] touch-none select-none rounded-full border-2 border-zinc-600 bg-zinc-900 shadow-inner"
+        tabIndex={0}
+        aria-label="Analog stick. Drag, or hold the arrow keys, to steer."
+        className={`${ui.focus} relative aspect-square w-full max-w-[min(80vw,22rem)] touch-none select-none rounded-full border-2 border-zinc-500 bg-zinc-900 shadow-inner landscape:max-w-[min(calc(100dvh_-_7rem),22rem)]`}
+        onKeyDown={onStickKey(true)}
+        onKeyUp={onStickKey(false)}
+        onBlur={onStickBlur}
         onPointerDown={(e) => {
           if (tilt) return
           e.currentTarget.setPointerCapture(e.pointerId)
