@@ -222,6 +222,12 @@ export class Match {
         const name = this.racers.get(effect.playerId)?.name ?? 'A racer'
         const secs = Math.round(state.config.graceMs / 1000)
         this.toast(`${name} crossed into the spirit realm—holding their seat for ${secs}s`, 'ghost')
+        // A ghost can't chase anyone, so IT passes to a racer who is still here.
+        if (this.world.itId === effect.playerId && this.phase !== 'lobby') {
+          const heir = pick(this.rng, this.world.cars.filter((c) => !c.ghost))
+          this.world.itId = heir?.id ?? null
+          if (heir) this.toast(`IT passes to ${this.racers.get(heir.id)?.name ?? 'someone'}.`, 'info')
+        }
         break
       }
       case 'left': {

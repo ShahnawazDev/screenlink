@@ -208,6 +208,8 @@ function collideCars(world: World, events: WorldEvent[]): void {
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i]!
       const b = cars[j]!
+      // Ghosts are in the spirit realm: other cars pass straight through them.
+      if (a.ghost || b.ghost) continue
       const dx = b.x - a.x
       const dy = b.y - a.y
       const dist = Math.hypot(dx, dy)
