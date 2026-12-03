@@ -7,7 +7,10 @@ export interface RoleRule {
   readonly key?: string
 }
 
-/** Text for each notice the room sends on its own. An empty string silences that notice. */
+/**
+ * Text for each notice the room sends on its own. An empty string silences a notice, except the ones the
+ * phone acts on (ACTION_NOTICES in copy.ts), which fall back to the default line.
+ */
 export type NoticeCopy = Readonly<Record<Exclude<NoticeCode, 'INFO'>, string>>
 
 export interface RoomConfig {

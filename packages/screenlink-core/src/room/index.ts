@@ -1,5 +1,5 @@
 export * from './types'
-export { DEFAULT_COPY, NOTICE_TONES } from './copy'
+export { ACTION_NOTICES, DEFAULT_COPY, NOTICE_TONES, noticeMessage } from './copy'
 export {
   DEFAULT_ROOM_CONFIG,
   QA_MANIFEST_QUESTIONS,

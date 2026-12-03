@@ -63,9 +63,15 @@ export const decodeHostMessage = (raw: unknown): DecodeResult<HostMessage> =>
 export const decodePhoneMessage = (raw: unknown): DecodeResult<PhoneMessage> =>
   decodeWith<PhoneMessage>(raw, PhoneMessage, PHONE_MESSAGE_TYPES)
 
-/** Throws on an invalid message: encoding bad data is a programmer error. */
-export const encodeHostMessage = (msg: HostMessage): string =>
-  JSON.stringify(HostMessage.parse(msg))
+/** Every packet we send must be one the other side will accept. */
+function fits(raw: string): string {
+  if (raw.length * 3 > MAX_PACKET_BYTES && encoder.encode(raw).byteLength > MAX_PACKET_BYTES) {
+    throw new RangeError(`packet exceeds ${MAX_PACKET_BYTES} bytes`)
+  }
+  return raw
+}
 
-export const encodePhoneMessage = (msg: PhoneMessage): string =>
-  JSON.stringify(PhoneMessage.parse(msg))
+/** Throws on an invalid or oversized message: encoding bad data is a programmer error. */
+export const encodeHostMessage = (msg: HostMessage): string => fits(JSON.stringify(HostMessage.parse(msg)))
+
+export const encodePhoneMessage = (msg: PhoneMessage): string => fits(JSON.stringify(PhoneMessage.parse(msg)))

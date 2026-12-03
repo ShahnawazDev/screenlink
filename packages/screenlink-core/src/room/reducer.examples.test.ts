@@ -53,9 +53,10 @@ describe('seat lifecycle', () => {
     expect(seat(state, 'p1')?.status).toBe('active')
   })
 
-  it('a duplicate JOIN never adds a second seat', () => {
-    const { state } = start([join(0, 'p1'), join(1, 'p1'), join(2, 'p1')])
+  it('a duplicate JOIN never adds a second seat, and tells the phone it is seated', () => {
+    const { state, effects } = start([join(0, 'p1'), join(1, 'p1'), join(2, 'p1')])
     expect(state.seats).toHaveLength(1)
+    expect(notices(effects, 'p1')).toEqual(['WELCOME', 'WELCOME_BACK', 'WELCOME_BACK'])
   })
 
   it('DISCONNECT with reason user frees the seat at once', () => {

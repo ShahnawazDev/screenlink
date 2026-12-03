@@ -1,4 +1,5 @@
 // Room codes, secrets and phone links.
+import { isCleanText } from '../schema/primitives'
 
 /** No I, L, O, 0 or 1, so a code read aloud or off a TV is hard to get wrong. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -57,7 +58,10 @@ export function readPhoneLink(search: string): PhoneLinkParams | null {
   const room = normalizeRoomCode(q.get('room') ?? '')
   if (!room) return null
   const transport: LinkTransport = q.get('t') === 'bc' ? 'bc' : 'rtc'
-  const role = q.get('role') ?? undefined
-  const key = q.get('key') ?? undefined
-  return { room, transport, ...(role ? { role } : {}), ...(key ? { key } : {}) }
+  // A value the JOIN schema would refuse is dropped, so a mangled link still joins (in the default role).
+  const role = q.get('role')
+  const key = q.get('key')
+  const okRole = role !== null && role.length >= 1 && role.length <= 64
+  const okKey = key !== null && key.length >= 1 && key.length <= 128 && isCleanText(key)
+  return { room, transport, ...(okRole ? { role } : {}), ...(okKey ? { key } : {}) }
 }

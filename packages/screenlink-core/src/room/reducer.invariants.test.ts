@@ -36,11 +36,13 @@ function checkStep(before: RoomState, event: RoomEvent, after: RoomState, effect
   // Score integrity: only a score event aimed at a seat changes its score.
   for (const seat of after.seats) {
     const prev = before.seats.find((s) => s.id === seat.id)
+    expect(Number.isSafeInteger(seat.score) && seat.score >= 0).toBe(true)
     if (!prev) {
       expect(seat.score).toBe(0)
-    } else if (event.type === 'score' && event.playerId === seat.id) {
-      expect(seat.score).toBe(Math.max(0, prev.score + event.delta))
+    } else if (event.type === 'score' && event.playerId === seat.id && Number.isSafeInteger(event.delta)) {
+      expect(seat.score).toBe(Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, prev.score + event.delta)))
     } else {
+      // Any other event, or a delta that is not a safe integer (a fraction, NaN, Infinity), leaves the score alone.
       expect(seat.score).toBe(prev.score)
     }
   }
@@ -59,9 +61,11 @@ function checkStep(before: RoomState, event: RoomEvent, after: RoomState, effect
   }
 }
 
+// Each property runs 1,000 sequences of up to 80 steps: about 4 s alone, longer while other test files share
+// the CPU, so these tests get 30 s instead of Vitest's default 5 s.
 describe('room state machine invariants', () => {
   // Properties 1 and 2: for any sequence of room events, seats, ballots and scores stay consistent after every step.
-  it('For any event sequence, seats stay unique and scores and tallies are never corrupted', () => {
+  it('For any event sequence, seats stay unique and scores and tallies are never corrupted', { timeout: 30_000 }, () => {
     fc.assert(
       fc.property(arbRoomEvents(), (events) => {
         let state = createRoomState(TEST_ROOM)
@@ -76,7 +80,7 @@ describe('room state machine invariants', () => {
   })
 
   // Property 4: the reducer is deterministic.
-  it('For any event sequence, replaying it gives the same state and effects', () => {
+  it('For any event sequence, replaying it gives the same state and effects', { timeout: 30_000 }, () => {
     fc.assert(
       fc.property(arbRoomEvents(), (events) => {
         const a = reduceAll(createRoomState(TEST_ROOM), events)
@@ -87,18 +91,55 @@ describe('room state machine invariants', () => {
     )
   })
 
-  it('the event generator reaches the interesting states', () => {
+  // Guards the properties above against passing vacuously: the generator must reach every outcome they cover.
+  it('the event generator reaches the interesting states', { timeout: 30_000 }, () => {
     const seen = new Set<string>()
     fc.assert(
       fc.property(arbRoomEvents(), (events) => {
-        for (const e of reduceAll(createRoomState(TEST_ROOM), events).effects) {
-          seen.add(e.type === 'rejected' ? `rejected:${e.reason}` : e.type === 'left' ? `left:${e.reason}` : e.type)
+        let state = createRoomState(TEST_ROOM)
+        for (const event of events) {
+          const step = reduceRoom(state, event)
+          for (const e of step.effects) {
+            if (e.type === 'rejected') seen.add(`rejected:${e.reason}`)
+            else if (e.type === 'left') seen.add(`left:${e.reason}`)
+            else if (e.type === 'input') seen.add(`input:${e.event.type}`)
+            else if (e.type === 'joined') seen.add(e.rejoined ? 'rejoined' : 'joined')
+            else seen.add(e.type)
+          }
+          if (event.type === 'score' && !Number.isSafeInteger(event.delta)) seen.add('score:ignored-delta')
+          if (step.state.seats.some((s) => s.role === 'presenter')) seen.add('role:presenter')
+          if (step.state.seats.some((s) => s.id === '__proto__')) seen.add('seat:__proto__')
+          state = step.state
         }
       }),
-      { numRuns: 300 },
+      { numRuns: 500 },
     )
-    for (const k of ['joined', 'ghosted', 'left:expired', 'left:user', 'rejected:duplicate-vote', 'rejected:room-full', 'rejected:stale-seq', 'input']) {
-      expect(seen).toContain(k)
-    }
+    const expected = [
+      'joined',
+      'rejoined',
+      'ghosted',
+      'left:expired',
+      'left:user',
+      'role:presenter',
+      'seat:__proto__',
+      'score:ignored-delta',
+      'rejected:duplicate-vote',
+      'rejected:room-full',
+      'rejected:stale-seq',
+      'rejected:ballot-closed',
+      'rejected:role-denied',
+      'rejected:qa-closed',
+      'rejected:rate-limited',
+      'input:JOYSTICK',
+      'input:BUTTON',
+      'input:LASER_MOVE',
+      'input:SLIDE_NAV',
+      'input:LOBBY_UPDATE',
+      'input:POLL_VOTE',
+      'input:CARD_VOTE',
+      'input:QA_SUBMIT',
+      'input:QA_UPVOTE',
+    ]
+    expect(expected.filter((k) => !seen.has(k))).toEqual([])
   })
 })

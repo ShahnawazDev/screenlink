@@ -1,7 +1,9 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { MAX_PACKET_BYTES, decodeHostMessage, decodePhoneMessage } from './codec'
+import { MAX_PACKET_BYTES, decodeHostMessage, decodePhoneMessage, encodeHostMessage } from './codec'
 import { PhoneMessage } from './events'
-import { ControllerManifest } from './manifest'
+import { ControllerManifest, type HostMessage } from './manifest'
+import { cleanText, clipText, isCleanText } from './primitives'
 
 const base = { manifestId: 'm1', revision: 0 }
 const opt = (id: string) => ({ id, label: id })
@@ -81,5 +83,64 @@ describe('decode error codes', () => {
   it('survives deeply nested arrays', () => {
     expect(code(decodeHostMessage('['.repeat(16000)))).toBe('INVALID_JSON')
     expect(decodeHostMessage('['.repeat(5000) + ']'.repeat(5000)).ok).toBe(false)
+  })
+})
+
+describe('free text', () => {
+  const submit = (text: string) =>
+    PhoneMessage.safeParse({ v: 1, ts: 0, playerId: 'p1', seq: 0, type: 'QA_SUBMIT', text }).success
+
+  it('accepts tabs, newlines and emoji, and refuses other control characters and unpaired surrogates', () => {
+    expect(submit('line one\nline two\tand a ghost 👻')).toBe(true)
+    expect(submit('bell\u0007')).toBe(false)
+    expect(submit('nul\u0000')).toBe(false)
+    expect(submit('del\u007f')).toBe(false)
+    expect(submit('lone \ud83d high')).toBe(false)
+    expect(submit('lone \udc7b low')).toBe(false)
+  })
+
+  it('rejects duplicate joystick button ids', () => {
+    const buttons = [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }]
+    expect(ControllerManifest.safeParse({ mode: 'joystick', ...base, stick: { deadzone: 0.1 }, buttons }).success).toBe(false)
+  })
+
+  it('a Q&A manifest at every limit still fits in one packet', () => {
+    const ctl = '\u0001' // ids may hold control characters: 6 bytes each once JSON-escaped
+    const worst = '\ud7ff' // the most a free-text character costs: 3 bytes per UTF-16 unit
+    const manifest = {
+      mode: 'qa',
+      manifestId: ctl.repeat(64),
+      revision: Number.MAX_SAFE_INTEGER,
+      sessionId: ctl.repeat(64),
+      prompt: worst.repeat(120),
+      canSubmit: true,
+      questions: Array.from({ length: 10 }, (_, i) => ({
+        id: ctl.repeat(63) + String.fromCharCode(0x41 + i),
+        text: worst.repeat(280),
+        votes: Number.MAX_SAFE_INTEGER,
+      })),
+    }
+    const raw = encodeHostMessage({ v: 1, ts: Number.MAX_SAFE_INTEGER, type: 'MANIFEST', manifest } as HostMessage)
+    expect(new TextEncoder().encode(raw).byteLength).toBeLessThanOrEqual(MAX_PACKET_BYTES)
+    expect(decodeHostMessage(raw).ok).toBe(true)
+  })
+
+  it('clipText never splits a surrogate pair', () => {
+    expect(clipText('ab👻', 3)).toBe('ab')
+    expect(clipText('ab👻', 4)).toBe('ab👻')
+    expect(clipText('abc', 10)).toBe('abc')
+  })
+
+  it('For any string, cleanText returns acceptable free text within the limit', () => {
+    const anyUnit = fc.integer({ min: 0, max: 0xffff }).map((c) => String.fromCharCode(c))
+    fc.assert(
+      fc.property(fc.string({ unit: anyUnit, maxLength: 400 }), fc.integer({ min: 0, max: 300 }), (s, max) => {
+        const out = cleanText(s, max)
+        expect(out.length).toBeLessThanOrEqual(max)
+        expect(isCleanText(out)).toBe(true)
+        if (isCleanText(s) && s.length <= max) expect(out).toBe(s)
+      }),
+      { numRuns: 1000 },
+    )
   })
 })

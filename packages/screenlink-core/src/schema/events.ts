@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Id, PROTOCOL_VERSION, Seq, SignedUnit, Timestamp, UnitInterval, label } from './primitives'
+import { Id, PROTOCOL_VERSION, Seq, SignedUnit, Timestamp, UnitInterval, label, text } from './primitives'
 
 const env = { v: z.literal(PROTOCOL_VERSION), ts: Timestamp, playerId: Id }
 const input = { ...env, seq: Seq }
@@ -47,7 +47,7 @@ export const LifecycleEvent = z.discriminatedUnion('type', [
     type: z.literal('JOIN'),
     displayName: label(24),
     role: Id.optional(),
-    key: z.string().min(1).max(128).optional(),
+    key: text(128, 1).optional(),
   }),
   z.strictObject({ ...env, type: z.literal('HEARTBEAT') }),
   z.strictObject({

@@ -1,4 +1,4 @@
-export { PROTOCOL_VERSION } from './primitives'
+export { PROTOCOL_VERSION, cleanText, clipText, isCleanText } from './primitives'
 export * from './errors'
 export * from './manifest'
 export * from './events'

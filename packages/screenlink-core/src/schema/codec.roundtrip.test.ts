@@ -1,11 +1,22 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { arbHostMessage, arbPhoneMessage } from './arbitraries'
+import { arbControllerManifest, arbHostMessage, arbPhoneMessage } from './arbitraries'
 import { decodeHostMessage, decodePhoneMessage, encodeHostMessage, encodePhoneMessage } from './codec'
+import type { HostMessage } from './manifest'
 
 describe('codec round-trip', () => {
-  // Property 1: For any valid HostMessage m, decode(encode(m)) deep-equals m.
-  it('For any valid ControllerManifest message, decode(encode(m)) deep-equals m', () => {
+  // Property 1: For any valid ControllerManifest m, decode(encode(m)) deep-equals m. All 1,000 runs are manifests.
+  it('For any valid ControllerManifest, decode(encode(m)) deep-equals m', () => {
+    fc.assert(
+      fc.property(arbControllerManifest, fc.nat(), (manifest, ts) => {
+        const m: HostMessage = { v: 1, ts, type: 'MANIFEST', manifest }
+        expect(decodeHostMessage(encodeHostMessage(m))).toEqual({ ok: true, value: m })
+      }),
+      { numRuns: 1000 },
+    )
+  })
+
+  it('For any valid host message (manifest, notice, haptic, pong), decode(encode(m)) deep-equals m', () => {
     fc.assert(
       fc.property(arbHostMessage, (m) => {
         expect(decodeHostMessage(encodeHostMessage(m))).toEqual({ ok: true, value: m })

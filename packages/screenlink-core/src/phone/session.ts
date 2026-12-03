@@ -168,15 +168,23 @@ export class PhoneSession {
     const base = { v: PROTOCOL_VERSION, ts: this.stamp(), playerId: this.opts.playerId } as const
     if (this.seated) {
       this.post({ ...base, type: 'REJOIN', lastSeq: this.seq })
-    } else {
-      this.post({
-        ...base,
-        type: 'JOIN',
-        displayName: this.opts.displayName,
-        ...(this.opts.role ? { role: this.opts.role } : {}),
-        ...(this.opts.key ? { key: this.opts.key } : {}),
-      })
+      return
     }
+    const sent = this.post({
+      ...base,
+      type: 'JOIN',
+      displayName: this.opts.displayName,
+      ...(this.opts.role ? { role: this.opts.role } : {}),
+      ...(this.opts.key ? { key: this.opts.key } : {}),
+    })
+    // A JOIN the protocol refuses would be refused forever: stop rather than retry every second.
+    if (sent === 'invalid') this.fail('This phone link is broken. Rescan the QR code on the big screen.')
+  }
+
+  /** Stop for good and say why. The error is set before close() drops the listeners. */
+  private fail(text: string): void {
+    this.update({ error: text })
+    this.close()
   }
 
   private beat(): void {
@@ -216,10 +224,9 @@ export class PhoneSession {
           this.seated = false
           this.update({ manifest: null })
           this.hello()
-        } else if (m.code === 'ROOM_FULL') {
-          // No seat to wait for: stop dialing, and say why before the listeners go.
-          this.update({ error: m.text })
-          this.close()
+        } else if (m.code === 'ROOM_FULL' || m.code === 'SEAT_MOVED') {
+          // No seat to wait for (full room), or another tab holds it now: stop dialing.
+          this.fail(m.text)
           return
         }
         this.pushNotice(m.code, m.tone, m.text)
@@ -243,16 +250,17 @@ export class PhoneSession {
     this.noticeTimers.add(timer)
   }
 
-  private post(message: PhoneMessage): void {
-    if (!this.transport || this.transport.status !== 'open') return
+  private post(message: PhoneMessage): 'sent' | 'offline' | 'invalid' {
+    if (!this.transport || this.transport.status !== 'open') return 'offline'
     let raw: string
     try {
       raw = encodePhoneMessage(message)
     } catch (error) {
       console.error('[screenlink] refusing to send an invalid message', error)
-      return
+      return 'invalid'
     }
     this.transport.send(raw)
+    return 'sent'
   }
 
   private dropTransport(): void {

@@ -4,9 +4,17 @@ import type { PhoneMessage } from './events'
 import { type ControllerManifest, type HostMessage, NOTICE_CODES } from './manifest'
 import { PROTOCOL_VERSION } from './primitives'
 
-const bmpChar = fc.integer({ min: 0x20, max: 0xd7ff }).map((c) => String.fromCharCode(c))
-const text = (minLength: number, maxLength: number) =>
-  fc.string({ unit: bmpChar, minLength, maxLength })
+// Every character free text may carry (see primitives.ts), weighted towards the ones JSON escapes and
+// the BMP characters that take 3 bytes in UTF-8, the most any allowed character costs per UTF-16 unit.
+// DEL (0x7f) and the surrogates (0xd800-0xdfff) are refused, so the ranges step around them.
+const charIn = (min: number, max: number) => fc.integer({ min, max }).map((c) => String.fromCharCode(c))
+const textUnit = fc.oneof(
+  { weight: 3, arbitrary: charIn(0x20, 0x7e) },
+  { weight: 3, arbitrary: charIn(0x80, 0xd7ff) },
+  { weight: 1, arbitrary: charIn(0xe000, 0xfffd) },
+  { weight: 1, arbitrary: fc.constantFrom('"', '\\', '\t', '\n', '\r', '\u2028', '\u2029') },
+)
+const text = (minLength: number, maxLength: number) => fc.string({ unit: textUnit, minLength, maxLength })
 const idChar = fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789_-')
 const arbId = fc.string({ unit: idChar, minLength: 1, maxLength: 16 })
 

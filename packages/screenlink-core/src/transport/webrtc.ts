@@ -79,21 +79,27 @@ const RECONNECT_BROKER_MS = 2_000
 const ID_RETRIES = 3
 const ID_RETRY_MS = 1_500
 
-function describeError(error: { type?: string; message?: string }): string {
+/** The host's words are for whoever runs the big screen; the phone's are for the audience, so they say what to do. */
+function describeError(error: { type?: string; message?: string }, side: 'host' | 'phone'): string {
+  const host = side === 'host'
   switch (error.type) {
     case 'unavailable-id':
       return 'This room code is already in use on the pairing server. Reload for a new room.'
     case 'peer-unavailable':
-      return 'No host is listening for this room code.'
+      return 'No big screen is haunting this room. Check the room code or rescan the QR code.'
     case 'network':
     case 'server-error':
     case 'socket-error':
     case 'socket-closed':
-      return 'The pairing server is unreachable. Virtual phones still work offline.'
+      return host
+        ? 'The pairing server is unreachable. Virtual phones still work offline.'
+        : "Signal Ghost jammed the pairing line. Check your Wi-Fi; we'll keep knocking."
     case 'browser-incompatible':
-      return 'This browser does not support WebRTC data channels.'
+      return host
+        ? 'This browser does not support WebRTC data channels.'
+        : "This browser can't pair with the big screen. Try Chrome or Safari."
     default:
-      return error.message ?? 'WebRTC pairing failed.'
+      return host ? (error.message ?? 'WebRTC pairing failed.') : "Couldn't reach the big screen. We'll keep trying."
   }
 }
 
@@ -113,8 +119,9 @@ export function createPeerHostTransport(opts: PeerTransportOptions): HostTranspo
   const wire = (p: PeerLike, attempt: number): void => {
     p.on('open', () => status.set('open'))
     p.on('error', (error) => {
-      // A failed phone connection is that phone's problem, not the host's.
-      if (error.type === 'peer-unavailable') return
+      // One phone's failed connection is that phone's problem, not the host's. PeerJS reports a failed
+      // negotiation as a 'webrtc' error on the Peer itself.
+      if (error.type === 'peer-unavailable' || error.type === 'webrtc') return
       // The broker frees an id a moment after its last owner leaves (a reload, React's dev double-mount).
       if (error.type === 'unavailable-id' && attempt < ID_RETRIES) {
         p.destroy()
@@ -123,10 +130,12 @@ export function createPeerHostTransport(opts: PeerTransportOptions): HostTranspo
         }, ID_RETRY_MS)
         return
       }
-      status.set('error', describeError(error))
+      status.set('error', describeError(error, 'host'))
     })
     p.on('disconnected', () => {
-      // Lost the broker; open data connections keep working. Try to re-register.
+      // Lost the broker: open data connections keep working, but new phones can't pair until it's back,
+      // when PeerJS emits 'open' again.
+      if (!closed && status.value === 'open') status.set('connecting')
       setTimeout(() => {
         if (!closed && !p.destroyed) p.reconnect()
       }, RECONNECT_BROKER_MS)
@@ -152,7 +161,7 @@ export function createPeerHostTransport(opts: PeerTransportOptions): HostTranspo
         peer = p
         wire(p, attempt)
       })
-      .catch((error: unknown) => status.set('error', describeError({ message: String(error) })))
+      .catch((error: unknown) => status.set('error', describeError({ message: String(error) }, 'host')))
   }
   start(0)
 
@@ -196,7 +205,7 @@ export function createPeerPhoneTransport(opts: PeerTransportOptions): PhoneTrans
     .then((p) => {
       if (closed) return p.destroy()
       peer = p
-      p.on('error', (error) => status.set('error', describeError(error)))
+      p.on('error', (error) => status.set('error', describeError(error, 'phone')))
       p.on('open', () => {
         const c = p.connect(hostPeerId(opts.app, opts.room), { reliable: true, serialization: 'raw' })
         conn = c
@@ -205,10 +214,10 @@ export function createPeerPhoneTransport(opts: PeerTransportOptions): PhoneTrans
           if (acceptable(data)) messages.emit(data)
         })
         c.on('close', () => status.set('closed'))
-        c.on('error', (error) => status.set('error', describeError({ message: String(error) })))
+        c.on('error', (error) => status.set('error', describeError({ message: String(error) }, 'phone')))
       })
     })
-    .catch((error: unknown) => status.set('error', describeError({ message: String(error) })))
+    .catch((error: unknown) => status.set('error', describeError({ message: String(error) }, 'phone')))
 
   return {
     id: 'rtc',

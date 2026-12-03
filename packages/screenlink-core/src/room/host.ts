@@ -4,11 +4,13 @@ import {
   type NoticeTone,
   PROTOCOL_VERSION,
   PhoneMessage,
+  cleanText,
   decodePhoneMessage,
   encodeHostMessage,
 } from '../schema'
 import { Emitter } from '../transport/emitter'
 import type { HostTransport, TransportStatus, Unsubscribe } from '../transport/types'
+import { noticeMessage } from './copy'
 import { createRoomState, reduceRoom } from './reducer'
 import type { RoomConfigInput, RoomEffect, RoomEvent, RoomState } from './types'
 
@@ -36,6 +38,8 @@ interface Binding {
   readonly transport: HostTransport
   readonly peerId: string
   playerId: string | null
+  /** Its seat moved to a newer connection. Everything it sends from then on is ignored. */
+  displaced: boolean
 }
 
 const structural = (a: RoomState, b: RoomState) =>
@@ -139,13 +143,13 @@ export class RoomHost {
   }
 
   notify(playerId: string, text: string, tone: NoticeTone = 'info'): void {
-    const clipped = text.slice(0, 160)
-    if (clipped.length === 0) return
-    this.deliver(playerId, { v: PROTOCOL_VERSION, ts: this.stamp(), type: 'NOTICE', code: 'INFO', tone, text: clipped })
+    const clean = cleanText(text, 160).trim()
+    if (clean.length === 0) return
+    this.deliver(playerId, { v: PROTOCOL_VERSION, ts: this.stamp(), type: 'NOTICE', code: 'INFO', tone, text: clean })
   }
 
   haptic(playerId: string, pattern: readonly number[]): void {
-    const clean = pattern.slice(0, 10).map((ms) => Math.max(0, Math.min(1000, Math.round(ms))))
+    const clean = pattern.slice(0, 10).map((ms) => (Number.isFinite(ms) ? Math.max(0, Math.min(1000, Math.round(ms))) : 0))
     if (clean.length > 0) this.deliver(playerId, { v: PROTOCOL_VERSION, ts: this.stamp(), type: 'HAPTIC', pattern: clean })
   }
 
@@ -167,8 +171,12 @@ export class RoomHost {
     const key = `${transport.id}:${peerId}`
     let binding = this.bindings.get(key)
     if (!binding) {
-      binding = { transport, peerId, playerId: null }
+      binding = { transport, peerId, playerId: null, displaced: false }
       this.bindings.set(key, binding)
+    }
+    if (binding.displaced) {
+      this.dropped++
+      return
     }
 
     if (message.type === 'JOIN' || message.type === 'REJOIN') {
@@ -177,11 +185,15 @@ export class RoomHost {
         return
       }
       if (binding.playerId === null) {
-        // A new connection for a known player (a reconnect) takes over from the old one.
+        // A new connection for a known player (a reload or reconnect) takes the seat over. The old
+        // connection is told and ignored from then on, so two tabs sharing one identity (a duplicated
+        // tab) can't trade the seat back and forth.
         const previous = this.playerBinding.get(message.playerId)
-        if (previous !== undefined && previous !== key) {
-          const old = this.bindings.get(previous)
-          if (old) old.playerId = null
+        const old = previous !== undefined && previous !== key ? this.bindings.get(previous) : undefined
+        if (old) {
+          old.playerId = null
+          old.displaced = true
+          this.sendNotice(old, 'SEAT_MOVED')
         }
         binding.playerId = message.playerId
         this.playerBinding.set(message.playerId, key)
@@ -189,19 +201,15 @@ export class RoomHost {
     } else if (binding.playerId !== message.playerId) {
       this.dropped++
       // A connection that never joined but keeps heartbeating (the host reloaded): ask it to join.
-      if (binding.playerId === null && message.type === 'HEARTBEAT') {
-        this.sendTo(binding, {
-          v: PROTOCOL_VERSION,
-          ts: this.stamp(),
-          type: 'NOTICE',
-          code: 'SEAT_EXPIRED',
-          tone: 'warn',
-          text: this.current.config.copy.SEAT_EXPIRED || 'Please join again.',
-        })
-      }
+      if (binding.playerId === null && message.type === 'HEARTBEAT') this.sendNotice(binding, 'SEAT_EXPIRED')
       return
     }
     this.dispatch({ type: 'phone', at: this.now(), message })
+  }
+
+  private sendNotice(binding: Binding, code: 'SEAT_EXPIRED' | 'SEAT_MOVED'): void {
+    const message = noticeMessage(this.current.config, code, this.now())
+    if (message) this.sendTo(binding, message)
   }
 
   private peerClosed(transport: HostTransport, peerId: string): void {

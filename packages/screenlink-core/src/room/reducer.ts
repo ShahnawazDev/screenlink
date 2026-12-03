@@ -6,7 +6,7 @@ import {
   type PhoneMessage,
   PROTOCOL_VERSION,
 } from '../schema'
-import { DEFAULT_COPY, NOTICE_TONES } from './copy'
+import { DEFAULT_COPY, noticeMessage } from './copy'
 import { effectiveManifest, findSeat, own, topQuestions } from './selectors'
 import type {
   Ballot,
@@ -151,10 +151,15 @@ function onJoin(ctx: Ctx, m: Extract<PhoneMessage, { type: 'JOIN' }>): void {
   const id = m.playerId
   const existing = findSeat(ctx.s, id)
   if (existing) {
-    // A repeated JOIN never makes a second seat.
+    // A repeated JOIN never makes a second seat. It comes from a phone that thinks it is new (a reload, a
+    // second tab), so say it is seated even before the host has picked a controller.
     touch(ctx, id)
-    if (existing.status === 'ghost') reactivate(ctx, existing)
-    else pushManifest(ctx, id)
+    if (existing.status === 'ghost') {
+      reactivate(ctx, existing)
+    } else {
+      notice(ctx, id, 'WELCOME_BACK')
+      pushManifest(ctx, id)
+    }
     return
   }
   const { config, seats, presence, now } = ctx.s
@@ -475,9 +480,8 @@ function reject(ctx: Ctx, playerId: string, reason: RejectReason): void {
 }
 
 function notice(ctx: Ctx, to: string, code: Exclude<NoticeCode, 'INFO'>): void {
-  const text = ctx.s.config.copy[code].slice(0, 160)
-  if (text.length === 0) return
-  send(ctx, to, { v: PROTOCOL_VERSION, ts: stamp(ctx), type: 'NOTICE', code, tone: NOTICE_TONES[code], text })
+  const message = noticeMessage(ctx.s.config, code, stamp(ctx))
+  if (message) send(ctx, to, message)
 }
 
 function send(ctx: Ctx, to: string, message: HostMessage): void {

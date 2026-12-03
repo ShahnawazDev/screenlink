@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { HexColor, Id, PROTOCOL_VERSION, Seq, Timestamp, hasUniqueIds, label } from './primitives'
+import { HexColor, Id, PROTOCOL_VERSION, Seq, Timestamp, hasUniqueIds, label, text } from './primitives'
 
 const base = { manifestId: Id, revision: Seq }
 
@@ -23,6 +23,9 @@ export const JoystickManifest = z.strictObject({
     .min(1)
     .max(4),
   tilt: z.strictObject({ enabled: z.boolean() }).optional(),
+}).refine((m) => hasUniqueIds(m.buttons), {
+  message: 'button ids must be unique',
+  path: ['buttons'],
 })
 
 export const PollManifest = z
@@ -70,7 +73,7 @@ export const ChoiceCardsManifest = z
         z.strictObject({
           id: Id,
           title: label(40),
-          body: z.string().max(140).optional(),
+          body: text(140).optional(),
         }),
       )
       .min(2)
@@ -107,8 +110,8 @@ export const FollowManifest = z
     ...base,
     slideIndex: Seq,
     slideCount: z.number().int().min(1),
-    title: z.string().max(120),
-    caption: z.string().max(200).optional(),
+    title: text(120),
+    caption: text(200).optional(),
   })
   .refine(slideBounds.check, slideBounds.params)
 
@@ -167,6 +170,7 @@ export const NOTICE_CODES = [
   'QUESTION_RECEIVED',
   'RATE_LIMITED',
   'ROLE_DENIED',
+  'SEAT_MOVED',
   'INFO',
 ] as const
 export const NoticeCode = z.enum(NOTICE_CODES)

@@ -9,8 +9,9 @@ const POLL = 'poll-1'
 
 const arbScenario = fc
   .record({
-    voters: fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f', 'g', 'constructor'), { minLength: 1, maxLength: 8 }),
-    options: fc.uniqueArray(fc.constantFrom('o1', 'o2', 'o3', 'o4', 'o5', 'o6'), { minLength: 2, maxLength: 6 }),
+    // "constructor" and "__proto__" check that ids used as object keys can't reach Object.prototype.
+    voters: fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f', 'constructor', '__proto__'), { minLength: 1, maxLength: 8 }),
+    options: fc.uniqueArray(fc.constantFrom('o1', 'o2', 'o3', 'o4', 'o5', '__proto__'), { minLength: 2, maxLength: 6 }),
   })
   .chain(({ voters, options }) =>
     fc.record({
@@ -32,7 +33,7 @@ const arbScenario = fc
 describe('poll tally conservation', () => {
   // Property 3: sum(optionVotes) === uniqueVoters under duplicate and out-of-order vote packets,
   // and each voter keeps the option of their first valid packet.
-  it('For any vote packets, sum(votes) equals unique voters and first valid vote wins', () => {
+  it('For any vote packets, sum(votes) equals unique voters and first valid vote wins', { timeout: 30_000 }, () => {
     fc.assert(
       fc.property(arbScenario, ({ voters, options, packets }) => {
         const joins: RoomEvent[] = voters.map((id, i) => ({
@@ -52,12 +53,18 @@ describe('poll tally conservation', () => {
         expect(total).toBe(Object.keys(ballot.voters).length)
         for (const count of Object.values(ballot.votes)) expect(count).toBeGreaterThanOrEqual(0)
 
-        const expected: Record<string, string> = {}
+        // A Map, so a voter named "__proto__" is an ordinary key in the oracle too.
+        const expected = new Map<string, string>()
         for (const p of packets) {
           const valid = p.voter !== 'stranger' && p.pollId === POLL && (options as string[]).includes(p.option)
-          if (valid && !Object.hasOwn(expected, p.voter)) expected[p.voter] = p.option
+          if (valid && !expected.has(p.voter)) expected.set(p.voter, p.option)
         }
-        expect(ballot.voters).toEqual(expected)
+        expect(new Map(Object.entries(ballot.voters))).toEqual(expected)
+        for (const option of options) {
+          expect(Object.hasOwn(ballot.votes, option) ? ballot.votes[option] : -1).toBe([...expected.values()].filter((o) => o === option).length)
+        }
+        expect(Object.getPrototypeOf(ballot.votes)).toBe(Object.prototype)
+        expect(Object.getPrototypeOf(ballot.voters)).toBe(Object.prototype)
       }),
       { numRuns: 1000 },
     )
