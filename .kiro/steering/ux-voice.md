@@ -1,6 +1,11 @@
+---
+inclusion: fileMatch
+fileMatchPattern: "apps/**/*.tsx"
+---
+
 ## UX & Voice Guidelines
 
-Apply these rules to all React components in `apps/*.tsx` files.
+Apply these rules to all React components in `apps/**/*.tsx` files.
 
 ### Visual Design
 

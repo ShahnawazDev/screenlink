@@ -31,16 +31,15 @@ function checkFileForSecrets(filePath) {
     }
     
     // Check for high entropy strings (potential secrets)
+    // Check single tokens (secrets have no whitespace); whole lines of prose give false positives
     const lines = content.split('\n');
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (line.length >= MIN_LENGTH) {
-        const entropy = calculateEntropy(line);
+      const tokens = lines[i].match(/[A-Za-z0-9+/=_-]{20,}/g) || [];
+      for (const token of tokens) {
+        if (token.length < MIN_LENGTH || token.includes('/')) continue; // skip paths
+        const entropy = calculateEntropy(token);
         if (entropy > HIGH_ENTROPY_THRESHOLD) {
-          // Skip common false positives
-          if (!line.includes('base64') && !line.includes('base64url')) {
-            console.error(`⚠️ HIGH ENTROPY detected in ${filePath}:${i + 1} (entropy: ${entropy.toFixed(2)})`);
-          }
+          console.error(`⚠️ HIGH ENTROPY token in ${filePath}:${i + 1} (entropy: ${entropy.toFixed(2)})`);
         }
       }
     }
@@ -72,7 +71,7 @@ function scanDirectory(dir) {
     const fullPath = path.join(dir, item.name);
     
     if (item.isDirectory()) {
-      if (item.name === 'node_modules') continue;
+      if (['node_modules', 'dist', '.git'].includes(item.name)) continue;
       scanDirectory(fullPath);
     } else if (item.isFile()) {
       if (item.name.endsWith('.env') || item.name.includes('.env')) {
@@ -80,6 +79,7 @@ function scanDirectory(dir) {
         process.exit(2);
       }
       
+      if (item.name === 'package-lock.json') continue; // integrity hashes are high-entropy by design
       const ext = path.extname(item.name).toLowerCase();
       if (['.js', '.ts', '.jsx', '.tsx', '.json', '.md'].includes(ext)) {
         checkFileForSecrets(fullPath);

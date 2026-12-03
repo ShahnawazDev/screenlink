@@ -5,8 +5,8 @@ screenlink/
 ├── packages/                # Shared packages
 │   └── screenlink-core/     # Shared SDK with common utilities
 ├── apps/                    # Standalone applications
-│   ├── couch-arena/         # CouchDB-based application
-│   └── stage-pulse/         # Stage management application
+│   ├── couch-arena/         # Couch party game (phones as game controllers)
+│   └── stage-pulse/         # Presentation companion (polls, laser pad, Q&A)
 ├── portal/                  # Central dashboard application
 ├── .kiro/                   # AI assistant configuration
 │   └── steering/            # Steering documents

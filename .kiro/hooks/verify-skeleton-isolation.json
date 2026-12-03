@@ -7,7 +7,7 @@
   "config": {
     "command": "node",
     "args": [
-      "${kiroDir}/hooks/verify-isolation.js"
+      "${kiroDir}/hooks/verify-isolation.cjs"
     ]
   }
 }
