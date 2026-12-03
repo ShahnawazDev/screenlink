@@ -3,7 +3,7 @@ import {
   type HostMessage,
   type NoticeTone,
   PROTOCOL_VERSION,
-  type PhoneMessage,
+  PhoneMessage,
   decodePhoneMessage,
   encodeHostMessage,
 } from '../schema'
@@ -125,9 +125,17 @@ export class RoomHost {
     this.dispatch({ type: 'lock-ballot', at: this.now(), ballotId, locked })
   }
 
-  /** Feed a phone message that did not come through a transport (simulated audience members). */
+  /**
+   * Feed a phone message that did not come through a transport (simulated audience members).
+   * It is validated like any packet, so injected messages obey the same protocol rules.
+   */
   inject(message: PhoneMessage): void {
-    this.dispatch({ type: 'phone', at: this.now(), message })
+    const parsed = PhoneMessage.safeParse(message)
+    if (!parsed.success) {
+      this.dropped++
+      return
+    }
+    this.dispatch({ type: 'phone', at: this.now(), message: parsed.data })
   }
 
   notify(playerId: string, text: string, tone: NoticeTone = 'info'): void {

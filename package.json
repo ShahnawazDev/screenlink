@@ -12,9 +12,9 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "dev:portal": "npm run dev -w @screenlink/portal",
-    "dev:couch-arena": "npm run dev -w @screenlink/couch-arena",
-    "dev:stage-pulse": "npm run dev -w @screenlink/stage-pulse",
+    "dev:portal": "npm run dev -w @screenlink/portal -- --host 0.0.0.0",
+    "dev:couch-arena": "npm run dev -w @screenlink/couch-arena -- --host 0.0.0.0",
+    "dev:stage-pulse": "npm run dev -w @screenlink/stage-pulse -- --host 0.0.0.0",
     "build": "tsc -b && npm run build --workspaces --if-present",
     "typecheck": "tsc -b",
     "test": "vitest run",

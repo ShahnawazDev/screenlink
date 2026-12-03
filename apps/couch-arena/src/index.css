@@ -1,1 +1,8 @@
 @import "tailwindcss";
+/* The phone controller's classes live in the core package; let Tailwind see them. */
+@source "../../../packages/screenlink-core/src";
+
+:root {
+  color-scheme: dark;
+  background-color: #09090b;
+}
