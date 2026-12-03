@@ -1,12 +1,15 @@
 {
   "version": "v1",
-  "name": "sync-protocol-tests",
-  "description": "Auto-updates fast-check arbitraries and runs core tests when protocol schemas change",
-  "on": "PostFileSave",
-  "pattern": "packages/screenlink-core/src/schema/**",
-  "type": "agent",
-  "config": {
-    "agent": "kirocrew-worker",
-    "prompt": "When a schema file in packages/screenlink-core/src/schema/ changes, automatically:\n1. Check if corresponding fast-check arbitraries exist in the test files\n2. Generate or update arbitraries to match the new schema definitions\n3. Run the core test suite using npm run test\n\nReport the changes made and test results back."
-  }
+  "hooks": [
+    {
+      "name": "Sync protocol tests",
+      "trigger": "PostFileSave",
+      "description": "When a protocol or controller-manifest schema changes, updates the matching fast-check arbitraries and runs the core test suite. Saves of arbitraries.ts and test files do not match, so the hook cannot trigger itself.",
+      "matcher": "packages[\\\\/]screenlink-core[\\\\/]src[\\\\/]schema[\\\\/](primitives|manifest|events|errors|codec)\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A ScreenLink protocol schema in packages/screenlink-core/src/schema/ was just saved. Keep the property-based tests in step with it:\n1. Compare every Zod schema in manifest.ts and events.ts (and the primitives they use) with the generators in schema/arbitraries.ts, and room/arbitraries.ts where a manifest is built by hand. Update the arbitraries so every variant and every optional field is generated, and every generated value passes its schema (bounds, unique ids, cross-field rules such as slideIndex < slideCount).\n2. If a mode or message type was added, add it to the coverage lists that arbitraries.test.ts checks.\n3. Run `npx vitest run --project screenlink-core` and fix what the schema change broke. Never loosen a schema or lower numRuns to make a test pass.\n4. Report in two or three lines what changed and the test result."
+      }
+    }
+  ]
 }

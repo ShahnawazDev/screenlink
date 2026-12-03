@@ -1,81 +1,61 @@
-// verify-isolation.js
-// Verifies apps/couch-arena and apps/stage-pulse have zero cross-imports
+#!/usr/bin/env node
+// Stop hook: apps/couch-arena and apps/stage-pulse must not import from each other, every app reaches
+// shared code only through @screenlink/core, and the whole workspace must typecheck.
+// All good: exit 0 with nothing on stdout. Problems: exit 1 with them on stderr, which keeps the agent working.
+'use strict'
+const { execSync } = require('node:child_process')
+const { existsSync, readdirSync, readFileSync } = require('node:fs')
+const path = require('node:path')
 
-const fs = require('fs');
-const path = require('path');
+const root = path.resolve(__dirname, '..', '..')
+const ISOLATED = ['couch-arena', 'stage-pulse']
+const SOURCE = /\.[cm]?[jt]sx?$/
+const IMPORT = /\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bimport\s+['"]([^'"]+)['"]|\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 
-const APPS_DIR = path.join(__dirname, '../../apps');
-const COUCH_ARENA_DIR = path.join(APPS_DIR, 'couch-arena');
-const STAGE_PULSE_DIR = path.join(APPS_DIR, 'stage-pulse');
-
-const COUCH_ARENA_IMPORTS = new Set();
-const STAGE_PULSE_IMPORTS = new Set();
-
-function getImports(filePath) {
-  const content = fs.readFileSync(filePath, 'utf8');
-  const imports = new Set();
-  
-  // Match import statements
-  const importRegex = /import\s+(?:[\w*,\s{}]+\s+from\s+)?['"]([^'"]+)['"]/g;
-  let match;
-  while ((match = importRegex.exec(content)) !== null) {
-    imports.add(match[1]);
+function* walk(dir) {
+  if (!existsSync(dir)) return
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist') continue
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) yield* walk(full)
+    else if (SOURCE.test(entry.name)) yield full
   }
-  
-  return imports;
 }
 
-function scanAppDirectory(dir, importsSet) {
-  const items = fs.readdirSync(dir, { withFileTypes: true });
-  
-  for (const item of items) {
-    if (item.isDirectory() && item.name !== 'node_modules') {
-      scanAppDirectory(path.join(dir, item.name), importsSet);
-    } else if (item.isFile() && /\.(tsx|ts|jsx|js)$/.test(item.name)) {
-      const imports = getImports(path.join(dir, item.name));
-      imports.forEach(imp => importsSet.add(imp));
+const problems = []
+const appsDir = path.join(root, 'apps')
+const apps = existsSync(appsDir) ? readdirSync(appsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []
+
+for (const app of apps) {
+  const appDir = path.join(appsDir, app)
+  const siblings = apps.filter((a) => a !== app)
+  for (const file of walk(path.join(appDir, 'src'))) {
+    for (const m of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3] ?? m[4]
+      const where = `${path.relative(root, file)} imports '${spec}'`
+      if (spec.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), spec)
+        if (target !== appDir && !target.startsWith(appDir + path.sep)) {
+          problems.push(`${where}, which reaches outside apps/${app}. Import shared code from @screenlink/core.`)
+        }
+      } else if (siblings.some((s) => spec === `@screenlink/${s}` || spec.startsWith(`@screenlink/${s}/`))) {
+        const strict = ISOLATED.includes(app) ? ' couch-arena and stage-pulse must never import from each other.' : ''
+        problems.push(`${where}, another app.${strict}`)
+      }
     }
   }
 }
 
-// Scan imports from each app
-scanAppDirectory(COUCH_ARENA_DIR, COUCH_ARENA_IMPORTS);
-scanAppDirectory(STAGE_PULSE_DIR, STAGE_PULSE_IMPORTS);
-
-// Check for cross-imports
-const couchImportsFromStagePulse = Array.from(COUCH_ARENA_IMPORTS).some(imp => 
-  imp.includes('@screenlink/stage-pulse') || imp.includes('stage-pulse')
-);
-
-const stageImportsFromCouchArena = Array.from(STAGE_PULSE_IMPORTS).some(imp => 
-  imp.includes('@screenlink/couch-arena') || imp.includes('couch-arena')
-);
-
-if (couchImportsFromStagePulse) {
-  console.error('❌ PROTOCOL VIOLATION: apps/couch-arena imports from apps/stage-pulse');
-  process.exit(2);
-}
-
-if (stageImportsFromCouchArena) {
-  console.error('❌ PROTOCOL VIOLATION: apps/stage-pulse imports from apps/couch-arena');
-  process.exit(2);
-}
-
-console.log('✅ Architectural isolation verified: no cross-imports between apps');
-
-// Run TypeScript typecheck
-const { execSync } = require('child_process');
-console.log('Running TypeScript typecheck...');
 try {
-  execSync('npm run typecheck', { 
-    cwd: path.join(__dirname, '../..'),
-    stdio: 'inherit' 
-  });
-  console.log('✅ TypeScript typecheck passed');
-} catch (err) {
-  console.error('❌ TypeScript typecheck failed');
-  process.exit(2);
+  execSync('npm run typecheck --silent', { cwd: root, stdio: 'pipe', encoding: 'utf8' })
+} catch (error) {
+  const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split(/\r?\n/).slice(-40).join('\n')
+  problems.push(`npm run typecheck failed:\n${output}`)
 }
 
-console.log('✅ All isolation checks passed');
-process.exit(0);
+if (problems.length > 0) {
+  process.stderr.write(`verify-skeleton-isolation found ${problems.length} problem(s):\n- ${problems.join('\n- ')}\n`)
+  process.exit(1)
+}
+process.stderr.write('verify-skeleton-isolation: no cross-app imports, typecheck clean\n')
+process.exit(0)
