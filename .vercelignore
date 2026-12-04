@@ -1,0 +1,11 @@
+# What `vercel deploy` uploads from this folder. Vercel installs and builds each app itself,
+# so local installs, builds and editor state stay behind.
+node_modules
+dist
+coverage
+*.tsbuildinfo
+.env
+.env.*
+.vercel
+.kiro
+.smoke

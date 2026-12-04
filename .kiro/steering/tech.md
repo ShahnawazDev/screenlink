@@ -13,6 +13,7 @@
 - `npm run typecheck`: `tsc -b`
 - `npm run test`: all tests once; `npm run test:watch` reruns on change
 - `npm run clean`: clear the TypeScript build cache
+- `vercel deploy --prod --project screenlink-couch-arena` (or `screenlink-stage-pulse`, `screenlink-portal`): deploy one app, always from the repository root. Each Vercel project's Root Directory is its app folder, whose `vercel.json` installs the whole workspace and builds that app. Live: https://screenlink-portal.vercel.app
 
 ## Dependencies
 

@@ -4,12 +4,16 @@ ScreenLink turns phones into live controllers for a shared screen. One person op
 
 This repo is one shared core, `@screenlink/core`, with two very different apps built on it. It was made with [Kiro](https://kiro.dev) for Kiroween, in the Skeleton Crew category.
 
-| Part | What it is | Dev address |
-|---|---|---|
-| **Couch Arena** (`apps/couch-arena`) | A party game for 2–4 players: top-down drift tag. Phones are analog sticks with a boost button, then voting cards that pick the next round's twist. | http://localhost:5174 |
-| **Stage Pulse** (`apps/stage-pulse`) | A presentation companion. The presenter's phone is a laser pointer and slide remote. The audience follows along, votes in live polls and asks questions. | http://localhost:5175 |
-| **Portal** (`portal`) | A landing page that links both apps, with a 15-line example of a third app. | http://localhost:5173 |
-| **@screenlink/core** (`packages/screenlink-core`) | The shared SDK: message schemas, connections, room logic and the phone controller UI. | |
+**Live demo: https://screenlink-portal.vercel.app** (open it on the big screen, then scan the QR code with a phone).
+
+| Part | What it is | Live | Dev address |
+|---|---|---|---|
+| **Couch Arena** (`apps/couch-arena`) | A party game for 2–4 players: top-down drift tag. Phones are analog sticks with a boost button, then voting cards that pick the next round's twist. | [screenlink-couch-arena.vercel.app](https://screenlink-couch-arena.vercel.app) | http://localhost:5174 |
+| **Stage Pulse** (`apps/stage-pulse`) | A presentation companion. The presenter's phone is a laser pointer and slide remote. The audience follows along, votes in live polls and asks questions. | [screenlink-stage-pulse.vercel.app](https://screenlink-stage-pulse.vercel.app) | http://localhost:5175 |
+| **Portal** (`portal`) | A landing page that links both apps, with a 15-line example of a third app. | [screenlink-portal.vercel.app](https://screenlink-portal.vercel.app) | http://localhost:5173 |
+| **@screenlink/core** (`packages/screenlink-core`) | The shared SDK: message schemas, connections, room logic and the phone controller UI. | | |
+
+The protocol is chaos-tested by a companion Kiro Crew app, [ScreenLink Protocol Chaos Harness](https://github.com/ShahnawazDev/screenlink-crew-app): simulated phones join a live room, drop and rejoin, stall and send duplicate votes, and ten protocol checks report pass or fail.
 
 ## Try it on one computer
 
@@ -175,6 +179,26 @@ Nothing here is needed to run locally. These are build-time settings that end up
 - Serve each folder from the root of its own site. The builds use Vite's default base path, `/`, so serving one from a subfolder needs `base` set in its `vite.config.ts`.
 - Build the portal with `VITE_COUCH_ARENA_URL` and `VITE_STAGE_PULSE_URL` set to the deployed apps.
 - Use HTTPS. iPhones only allow tilt steering on HTTPS pages, and the portal's Copy button needs HTTPS too.
+
+### On Vercel
+
+The live demo is three Vercel projects built from this one repository. Each project's Root Directory is its app's folder, and the `vercel.json` there installs the whole workspace from the repository root (`npm ci`), then runs that app's `npm run build` and serves its `dist`.
+
+| Vercel project | Root Directory | Environment variables |
+|---|---|---|
+| `screenlink-couch-arena` | `apps/couch-arena` | none |
+| `screenlink-stage-pulse` | `apps/stage-pulse` | none |
+| `screenlink-portal` | `portal` | `VITE_COUCH_ARENA_URL=https://screenlink-couch-arena.vercel.app`, `VITE_STAGE_PULSE_URL=https://screenlink-stage-pulse.vercel.app` |
+
+To deploy a change, run these from the repository root (not from an app folder: Vercel resolves the Root Directory from where you run it, and the build needs the whole workspace). `.vercelignore` keeps local installs and builds out of the upload.
+
+```
+vercel deploy --prod --project screenlink-couch-arena
+vercel deploy --prod --project screenlink-stage-pulse
+vercel deploy --prod --project screenlink-portal
+```
+
+Each project serves its production deployment at `<project>.vercel.app`, which is public. Deployment-specific URLs stay behind Vercel's default deployment protection, so links between the sites use the `.vercel.app` names.
 
 ## How Kiro was used
 
